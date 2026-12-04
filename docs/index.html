@@ -360,6 +360,9 @@ python tools/serialtool/cli.py flash --port COM5 quansheng-alert-v3.bin</pre></l
       <figcaption>Before the first reading: the frequency, what it’s doing, the squelch and
          whether readings are being kept, bursts heard and decoded, and the audio path it found.</figcaption>
     </figure>
+    <p><strong>Turn the volume knob to about three-quarters first.</strong> The census below
+       listens for its own test tones, and with the volume low it can pick an audio path and then
+       decode nothing.</p>
     <ol>
       <li><code>SETTLING 10…1</code>: ten seconds while it measures the background noise.</li>
       <li><code>CENSUS</code>: three or four seconds while it plays two short tones through the
@@ -461,10 +464,17 @@ python tools/serialtool/cli.py flash --port COM5 quansheng-alert-v3.bin</pre></l
         <tr><th>SQ GATE</th><td>Only count bursts at least 15&nbsp;dB above the noise, so noise isn’t mistaken for data</td><td>ON</td></tr>
         <tr><th>SNR REQ</th><td>How much signal over noise counts as decodable; only affects the fade-margin figure</td><td>12</td></tr>
         <tr><th>CENSUS</th><td>The audio path it chose (e.g. <code>PA4B</code>). <kbd>MENU</kbd> then <kbd>▲</kbd> runs the census again</td><td>—</td></tr>
+        <tr><th>TX ID</th><td>The station number a test burst is sent as, 0–8191: type four digits</td><td>4321</td></tr>
+        <tr><th>TX VALUE</th><td>The reading a test burst carries, 0–2047: type four digits</td><td>1234</td></tr>
+        <tr><th>TX FORMAT</th><td>How the test burst is coded: <code>ABF</code> (<abbr title="ALERT Binary Format: the plain ALERT reading, no check sum">ALERT Binary</abbr>) or <code>EIF</code> (<abbr title="Enhanced IFLOWS: the same reading with a 6-bit check sum, so a damaged burst is thrown away">Enhanced IFLOWS</abbr>). The radio reads either kind whatever this says. ALERT2 can’t be sent: it needs a faster data signal than this radio’s transmitter makes</td><td>ABF</td></tr>
+        <tr><th>SEND</th><td><kbd>MENU</kbd> sends one test burst on <code>FREQ MHz</code> with the three rows above, and shows <code>SENT</code>. Only on a frequency you’re licensed to transmit on</td><td>—</td></tr>
         <tr><th>DEBUG</th><td>Extra diagnostic lines on USB</td><td>OFF</td></tr>
       </tbody>
     </table>
     </div>
+    <p class="hint">The four send rows (<code>TX ID</code> to <code>SEND</code>) are in firmware
+       built from 4 December 2026 on. They go back to their defaults when the radio is switched
+       off: the radio’s saved-settings space is full.</p>
     <p class="hint">Two rows are only on the computer link: <code>VOICE</code>, which does nothing
        in the published build (it has no voice prompts, to save space), and <code>MDM MODE</code>,
        which only ever reads <code>ADC</code>, the software demodulator.</p>
@@ -610,8 +620,11 @@ python tools/alert/alertterm.py console                    <span class="c"># typ
           <code>DEC</code> doesn’t, the signal may be too weak: try outdoors, up high, or with a
           better antenna. The detail view’s signal and <code>FADE</code> figures show how much
           margin you have.</li>
-      <li>If the <code>AUD</code> line says <code>OFF</code> (nothing found), turn the volume up
-          a little and re-run the census: settings → <code>CENSUS</code> → <kbd>MENU</kbd> → <kbd>▲</kbd> → <kbd>MENU</kbd>.</li>
+      <li>If the <code>AUD</code> line says <code>OFF</code> (nothing found), or it found a path
+          (e.g. <code>PA4B</code>) but bursts keep coming up <code>REJ</code> (rejected), turn the
+          volume up to about three-quarters and re-run the census: settings → <code>CENSUS</code> →
+          <kbd>MENU</kbd> → <kbd>▲</kbd> → <kbd>MENU</kbd>. A tester whose census ran with the volume
+          low saw every burst rejected; at three-quarters it decoded straight away.</li>
       <li><code>SQ GATE</code> rejects anything less than 15&nbsp;dB above the noise. That’s the
           right setting, but it means a very weak station will be ignored rather than misread.</li>
     </ul>
