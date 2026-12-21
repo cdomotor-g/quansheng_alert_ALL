@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-07 03:27 UTC",
+  "generated": "2026-12-21 10:40 UTC",
   "builds": [
     {
       "id": "v3-alert",
@@ -10,13 +10,13 @@
       "badge_kind": "good",
       "file": "firmware/v3/quansheng-alert-v3.bin",
       "size": 119772,
-      "sha256": "078a0f36a47e978e3724a3e06a72e78d92f5c828de3d79498d7499f72d698ac3",
+      "sha256": "fa71735ade432df778e085faaa4443515fec5cd68701f76510c42fad412611db",
       "stations": 435,
-      "built": "2026-12-05",
+      "built": "2026-12-21",
       "order": 10,
       "source": {
         "repo": "cdomotor-g/quansheng_alert_v3",
-        "commit": "404de30",
+        "commit": "8f54f17",
         "preset": "RescueOps",
         "options": "-DENABLE_ALERT=ON"
       }
