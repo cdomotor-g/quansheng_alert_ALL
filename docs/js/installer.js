@@ -322,7 +322,7 @@ async function connect() {
 
 	try {
 		const version = await radio.hello(1500);
-		say('connect-status', `Connected. This radio is running: ${version}`, 'ok');
+		say('connect-status', `Connected. This radio is running: ${version}${buildNote(version)}`, 'ok');
 		log(`Radio firmware: ${version}`);
 		hintFromVersion(version);
 	} catch (err) {
@@ -332,6 +332,22 @@ async function connect() {
 		log(`Hello failed: ${err.message}`);
 	}
 	unlock(3);
+}
+
+// The ALERT firmware answers the hello with "*ALERTRX <commit>", and this
+// site's manifest names the commit each build came from. The radio prints 8
+// hex digits and the manifest 7, so one is the start of the other. A different
+// commit is "not this site's build", never "older": it may be a test build.
+function buildNote(version) {
+	const m = /^\*?ALERT\w*\s+([0-9a-f]{6,40})/i.exec(version || '');
+	if (!m || !state.manifest || !state.manifest.builds) return '';
+	const b = state.manifest.builds.find(x => x.family === state.family && x.source && x.source.commit);
+	if (!b) return '';
+	const have = m[1].toLowerCase(), want = String(b.source.commit).toLowerCase();
+	const n = Math.min(have.length, want.length);
+	return have.slice(0, n) === want.slice(0, n)
+		? ' — the newest build on this site. There is nothing to update; carry on only to reinstall it.'
+		: ` — not the build this site offers now (${want}${b.built ? ', built ' + b.built : ''}). Carry on to update it.`;
 }
 
 // Stock firmware names give the family away: 2.x is a DP32G030 radio, 7.x a
