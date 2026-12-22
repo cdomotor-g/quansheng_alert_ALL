@@ -282,6 +282,104 @@ if (existsSync(v3Path)) {
 	console.log('  skip  published v3 firmware checks (docs/firmware/v3 not present)');
 }
 
+
+// ---- hands-off update (K5Radio's text replies) -------------------------------
+
+const radioSource = readFileSync(join(root, 'docs/js/k5radio.js'), 'utf8');
+const K5Radio = new Function('K5', `${radioSource}; return K5Radio;`)(K5);
+
+// A port that records what was written and lets a test answer it. `answer`
+// gets each payload sent and the radio, and may feed bytes back or drop the port.
+function fakeRadio(answer = () => {}) {
+	const sent = [];
+	const radio = new K5Radio();
+	const port = {
+		readable: {},
+		getInfo: () => ({ usbVendorId: 0x36b7, usbProductId: 0x0001 }),
+		setSignals: async () => {},
+		writable: { getWriter: () => ({
+			write: async (bytes) => {
+				const { packets } = K5.deframe(bytes);
+				for (const p of packets) { sent.push(Array.from(p.payload)); setTimeout(() => answer(p.payload, radio), 5); }
+			},
+			releaseLock() {},
+		}) },
+	};
+	radio.port = port;
+	radio.lost = false;
+	return { radio, sent, port };
+}
+const text = (s) => new TextEncoder().encode(s);
+const BL_OK = 'K bl crc=1A2B3C4D ver=7.00.07 ok=1 fw=2e5c9c3\r\n';
+
+test('the DFU check and DFU entry commands match tools/hotflash.py', () => {
+	assert.equal(hex(K5.cmd.dfuCheck()), 'e1 05 00 00');
+	assert.equal(hex(K5.cmd.enterDfu()), 'e0 05 04 00 21 55 46 44');   // 0x44465521 little-endian
+});
+
+test('the firmware\'s K lines are read into fields', () => {
+	const bl = K5.parseDfuLine('K bl crc=1A2B3C4D ver=7.00.07 ok=1 fw=2e5c9c3');
+	assert.equal(bl.kind, 'bl'); assert.equal(bl.ok, true);
+	assert.equal(bl.fw, '2e5c9c3'); assert.equal(bl.ver, '7.00.07');
+	const no = K5.parseDfuLine('K dfu ok=0 err=tx\r');
+	assert.equal(no.kind, 'dfu'); assert.equal(no.ok, false); assert.equal(no.err, 'tx');
+	assert.equal(K5.parseDfuLine('INFO,fw,2e5c9c3'), null);
+});
+
+test('a text line is picked out from between packets, even split across reads', () => {
+	const { radio } = fakeRadio();
+	const pkt = K5.frame(Uint8Array.of(0x18, 0x05, 0x20, 0x00, ...new Array(32).fill(0x41)));
+	const line = text(BL_OK);
+	const all = new Uint8Array(pkt.length * 2 + line.length);
+	all.set(pkt, 0); all.set(line, pkt.length); all.set(pkt, pkt.length + line.length);
+	radio._feed(all.subarray(0, pkt.length + 10));
+	radio._feed(all.subarray(pkt.length + 10));
+	assert.deepEqual(radio.lines, [BL_OK.trim()]);
+	assert.equal(radio.stats.packets, 2);                  // the packets still decode
+});
+
+test('enterUpdateMode asks, then restarts the radio when it says ok', async () => {
+	const { radio, sent } = fakeRadio((p, r) => {
+		if (p[0] === 0xe1) r._feed(text(BL_OK));
+		if (p[0] === 0xe0) r._feed(text('K dfu ok=1\r\n'));
+	});
+	const r = await radio.enterUpdateMode();
+	assert.equal(r.ok, true);
+	assert.equal(r.check.fw, '2e5c9c3');
+	assert.deepEqual(sent.map(p => p[0]), [0xe1, 0xe0]);
+	assert.deepEqual(sent[1].slice(4), [0x21, 0x55, 0x46, 0x44]);
+});
+
+test('a restart that takes the port before the reply still counts', async () => {
+	const { radio, port } = fakeRadio((p, r) => {
+		if (p[0] === 0xe1) r._feed(text(BL_OK));
+		if (p[0] === 0xe0) { r.lost = true; port.readable = null; r._rejectAll(new Error('The cable was unplugged.')); }
+	});
+	assert.equal((await radio.enterUpdateMode()).ok, true);
+});
+
+test('a radio that refuses, or whose bootloader is not trusted, is not restarted', async () => {
+	const tx = fakeRadio((p, r) => {
+		if (p[0] === 0xe1) r._feed(text(BL_OK));
+		if (p[0] === 0xe0) r._feed(text('K dfu ok=0 err=tx\r\n'));
+	});
+	assert.deepEqual([(await tx.radio.enterUpdateMode()).reason], ['tx']);
+
+	const guard = fakeRadio((p, r) => { if (p[0] === 0xe1) r._feed(text(BL_OK.replace('ok=1', 'ok=0'))); });
+	const g = await guard.radio.enterUpdateMode();
+	assert.equal(g.ok, false); assert.equal(g.reason, 'guard');
+	assert.deepEqual(guard.sent.map(p => p[0]), [0xe1]);   // never asked to restart
+});
+
+test('firmware that does not answer the check is asked twice, then left alone', async () => {
+	const { radio, sent } = fakeRadio();
+	const orig = radio.dfuCheck.bind(radio);
+	radio.dfuCheck = () => orig({ timeoutMs: 40, tries: 2 });
+	const r = await radio.enterUpdateMode();
+	assert.equal(r.ok, false); assert.equal(r.reason, 'noreply');
+	assert.deepEqual(sent.map(p => p[0]), [0xe1, 0xe1]);
+});
+
 await Promise.all(pending);
 console.log(failures ? `\nFAILED: ${failures}` : '\nPASSED');
 process.exit(failures ? 1 : 0);

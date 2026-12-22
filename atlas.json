@@ -17,8 +17,8 @@
   },
   "status": {
     "phase": "live",
-    "updated": "2026-11-01",
-    "summary": "Guide, two-family installer and weekly firmware refresh shipped on 20 October; /flash/ and /cable/ links work again through forwarding pages while Pages still serves the repository root.",
+    "updated": "2026-12-22",
+    "summary": "V3 radios on the 22 December 2026 build update with no PTT: the installer asks the radio to restart itself into update mode, then asks for the port once more. Guide, two-family installer and weekly firmware refresh shipped on 20 October; two-family installer and weekly firmware refresh shipped on 20 October; /flash/ and /cable/ links work again through forwarding pages while Pages still serves the repository root.",
     "next": [
       "Point Pages at /docs (Settings → Pages → Folder /docs, 2 min); then delete the root forwarders index.html, flash/, cable/ and 404.html",
       "Drop the UV-K5 builds' Experimental badge once a modded radio decodes on air"
@@ -199,7 +199,7 @@
         "tools/alert/screens/"
       ],
       "since": {
-        "date": "2026-11-27"
+        "date": "2026-12-22"
       },
       "on_change": "Copy the new or changed PNGs into docs/img/screens/ and check the guide's captions.",
       "drift_issue": true
@@ -209,7 +209,7 @@
       "from": "quansheng-v3",
       "provider": "serial-protocol",
       "into": "guide",
-      "what": "The guide's account of the V3 receiver: screens, keys, settings, the 443 built-in stations, and logging with alertterm.py.",
+      "what": "The guide's account of the V3 receiver: screens, keys, settings, the 435 built-in stations, and logging with alertterm.py.",
       "how": "reference",
       "watch": [
         "tools/alert/V2_SPEC.md",
@@ -220,7 +220,7 @@
         "filters/stations.filter"
       ],
       "since": {
-        "date": "2026-10-20"
+        "date": "2026-12-22"
       },
       "on_change": "Re-read the guide's V3 screens, keys, settings and logging sections against the change and update them."
     },

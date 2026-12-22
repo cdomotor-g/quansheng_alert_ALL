@@ -20,6 +20,7 @@ const state = {
 	backupDone: false,
 	flashed: false,
 	lastPortWasUsbC: false,
+	restarting: false,    // asked the radio to restart into update mode; its port leaving is expected
 };
 
 // ---------------------------------------------------------------- logging ---
@@ -257,11 +258,11 @@ function setConnected(isOn, note) {
 
 // Open a port. Must be the first await in a click handler: the browser only
 // shows its port picker during the short window a click grants.
-async function openPort(statusId) {
+async function openPort(statusId, port = null) {
 	const radio = new K5Radio(log);
 	try {
-		say(statusId, 'Choose the radio or cable in the browser pop-up…', 'busy');
-		await radio.connect();
+		if (!port) say(statusId, 'Choose the radio or cable in the browser pop-up…', 'busy');
+		await radio.connect(port);
 	} catch (err) {
 		if (err.name === 'NotFoundError')
 			say(statusId, 'No port was chosen. Press the button again and pick the radio or cable from the list.', 'bad');
@@ -277,7 +278,9 @@ async function openPort(statusId) {
 		if (state.radio !== radio) return;
 		state.radio = null;
 		setConnected(false);
-		if (radio.usbC) {
+		if (radio.usbC && state.restarting) {
+			log('The radio’s USB port went away as it restarted into update mode.');
+		} else if (radio.usbC) {
 			say('connect-status', 'The radio’s USB port went away — that is normal on USB-C whenever the radio ' +
 			    'is switched off. The next button you press will ask for it again.', 'ok');
 			if (current >= 4 && !state.flashed)
@@ -498,6 +501,12 @@ async function flash() {
 
 	$('btn-flash').disabled = true;
 	try {
+		if (!await state.radio.inBootloader(1200) && state.radio.usbC && !state.restarting) {
+			const go = await restartIntoUpdateMode();
+			if (go === 'click') return;
+		}
+		state.restarting = false;
+
 		if (!await state.radio.inBootloader(1200)) {
 			const hint = state.radio.usbC
 				? 'Switch the radio off (this page will ask for the port again), hold PTT and switch it on.'
@@ -551,6 +560,37 @@ async function flash() {
 	} finally {
 		$('btn-flash').disabled = false;
 	}
+}
+
+// Firmware from quansheng_alert_v3 restarts itself into update mode when
+// asked, so no PTT has to be held. Returns 'ready' when the radio is in update
+// mode on an open port, 'click' when the page needs another press to open its
+// new port, or 'manual' when the radio cannot do it (the PTT way follows).
+async function restartIntoUpdateMode() {
+	say('flash-status', 'Asking the radio to restart into update mode (this can take ten seconds)…', 'busy');
+	let r;
+	try {
+		state.restarting = true;
+		r = await state.radio.enterUpdateMode();
+	} catch (err) {
+		r = { ok: false, reason: err.message };
+	}
+	if (!r.ok) {
+		state.restarting = false;
+		if (r.reason === 'noreply') log('The radio’s firmware cannot restart itself into update mode; the PTT way is next.');
+		else if (r.reason === 'tx') log('The radio is transmitting, so it would not restart; the PTT way is next.');
+		else log(`The radio would not restart into update mode (${r.reason}); the PTT way is next.`);
+		return 'manual';
+	}
+	log(`The radio is restarting into update mode (bootloader ${r.check?.ver || '?'}, firmware ${r.check?.fw || '?'}).`);
+
+	// The bootloader comes back as a different USB device. If the browser
+	// already lets this page use it (picked before), open it straight away.
+	const port = await K5Radio.grantedPort(K5Radio.RADIO_VID, 8000);
+	if (port && await openPort('flash-status', port)) return 'ready';
+	say('flash-status', 'The radio has restarted into update mode (its screen stays blank). Press ' +
+	    '“Install firmware now” again and pick the radio in the pop-up — it may have a new name.', 'ok');
+	return 'click';
 }
 
 // After a flash, watch for the radio coming back on normal firmware and read

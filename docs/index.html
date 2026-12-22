@@ -293,6 +293,10 @@
   <p>Use the same installer and the same steps. At step 3 it says whether the radio already runs
      the newest build here, so you know whether there is anything to do. The backup in step 3 still
      comes first.</p>
+  <p><strong>No PTT needed on a V3 / UV-K1</strong> already running a build from 22 December 2026
+     or later: at step 5 the installer asks the radio to restart itself into update mode. Its screen
+     goes blank, and you press <em>Install firmware now</em> once more and pick the radio again (in
+     update mode it can show under a new name). Older builds still need PTT held at power-on, once.</p>
   <p>Using <a href="https://floodwarning.net/?tab=serial" target="_blank" rel="noopener">Flood-Net</a>’s
      Serial Monitor? Plug the radio in there and its card shows <em>Up to date</em> or
      <em>Not the newest build</em>, with a link straight back to this installer.</p>
@@ -477,6 +481,7 @@ python tools/serialtool/cli.py flash --port COM5 quansheng-alert-v3.bin</pre></l
         <tr><th>TX FORMAT</th><td>How the test burst is coded: <code>ABF</code> (<abbr title="ALERT Binary Format: the plain ALERT reading, no check sum">ALERT Binary</abbr>) or <code>EIF</code> (<abbr title="Enhanced IFLOWS: the same reading with a 6-bit check sum, so a damaged burst is thrown away">Enhanced IFLOWS</abbr>). The radio reads either kind whatever this says. ALERT2 can’t be sent: it needs a faster data signal than this radio’s transmitter makes</td><td>ABF</td></tr>
         <tr><th>SEND</th><td><kbd>MENU</kbd> sends one test burst on <code>FREQ MHz</code> with the three rows above, and shows <code>SENT</code>. Only on a frequency you’re licensed to transmit on</td><td>—</td></tr>
         <tr><th>DEBUG</th><td>Extra diagnostic lines on USB</td><td>OFF</td></tr>
+        <tr><th>BUILD</th><td>Which firmware build this is (a short code, e.g. <code>2E5C9C3</code>), to compare with <a href="#downloads">Downloads</a>. Nothing to change. In firmware from 22 December 2026 on</td><td>—</td></tr>
       </tbody>
     </table>
     </div>
@@ -557,7 +562,7 @@ python tools/alert/alertterm.py console                    <span class="c"># typ
      can use the port at a time, so close the installer tab first. The full description of what the radio sends is
      <a href="https://github.com/cdomotor-g/quansheng_alert_v3/blob/main/docs/ALERT_SERIAL.md" target="_blank" rel="noopener">ALERT_SERIAL.md</a>.</p>
   <p class="hint"><strong>Station names:</strong> the radio comes with South-East Queensland’s
-     443 stations built in (Constitution Hill, Mt Glorious, Marburg and Mt Stapylton networks).
+     435 stations built in (Constitution Hill, Mt Glorious, Marburg and Mt Stapylton networks).
      <code>stations-upload --all</code> downloads the full MegaNet database (about 2,600 stations)
      and stores it in the radio, with names up to 40 characters. Other stations still decode
      without a name; they show as <code>ID nnnn ?</code>.</p>
